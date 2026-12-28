@@ -2,7 +2,7 @@
 An original ad blocker for Chrome, Edge and Brave (Manifest V3). Every feature is free.
 
 - `extension/`: the extension. Load it from `chrome://extensions` with Developer mode on, then Load unpacked.
-- `site/`: the download page and `stop-ad-positive.zip`. Upload this folder to any static host.
+- `index.html` and `logo.svg`: the download page, hosted by GitHub Pages. `site/stop-ad-positive.zip` is the download.
 - `extension/lists.js` reads filter lists; `extension/player.js` handles ads inside YouTube videos.
 - `make_rules.py`: the built-in domain lists. Edit it, then run `sh build.sh`.
 - `tests/`: browser tests. Run `node tests/test.js` and `node tests/youtube.js` (needs Playwright).
