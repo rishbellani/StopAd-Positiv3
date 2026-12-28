@@ -1,0 +1,31 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "requestDomains": [
+    "intercom.io",
+    "intercomcdn.com",
+    "drift.com",
+    "driftt.com",
+    "tawk.to",
+    "crisp.chat",
+    "tidio.co",
+    "tidiochat.com",
+    "onesignal.com",
+    "pushcrew.com",
+    "pushengage.com",
+    "webpushr.com",
+    "privy.com",
+    "sumo.com",
+    "optinmonster.com",
+    "justuno.com",
+    "wisepops.com"
+   ],
+   "domainType": "thirdParty"
+  }
+ }
+]

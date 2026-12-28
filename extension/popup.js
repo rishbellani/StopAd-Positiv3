@@ -1,0 +1,32 @@
+(async () => {
+  const $ = id => document.getElementById(id);
+  drawToggles($("toggles"));
+  $("settings").onclick = () => chrome.runtime.openOptionsPage();
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!/^https?:/.test(tab?.url || "")) {
+    $("host").textContent = "Nothing to block on this page";
+    $("pause").hidden = $("pick").disabled = true;
+    return;
+  }
+  const host = cleanHost(new URL(tab.url).hostname);
+  const s = await chrome.storage.local.get({ paused: [], hidden: {} });
+  const off = covers(s.paused, host);
+  $("host").textContent = off ? `Paused on ${host}` : `Working on ${host}`;
+  $("pause").textContent = off ? "Turn back on for this site" : "Pause on this site";
+  $("pause").onclick = async () => {
+    const paused = off ? s.paused.filter(p => !covers([p], host)) : [...s.paused, host];
+    await chrome.storage.local.set({ paused });
+    setTimeout(() => { chrome.tabs.reload(tab.id); window.close(); }, 200); // let the rules update first
+  };
+  $("pick").disabled = off;
+  $("pick").onclick = async () => {
+    try { await chrome.tabs.sendMessage(tab.id, "pick"); window.close(); }
+    catch { $("pick").textContent = "Reload the page, then try again"; }
+  };
+  const n = (s.hidden[host] || []).length;
+  if (n) {
+    $("unhide").hidden = false;
+    $("unhide").textContent = `Show ${n} hidden ${n === 1 ? "item" : "items"} again`;
+    $("unhide").onclick = async () => { delete s.hidden[host]; await chrome.storage.local.set({ hidden: s.hidden }); $("unhide").hidden = true; };
+  }
+})();

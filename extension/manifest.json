@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Stop Ad Positive",
+  "version": "1.1.0",
+  "description": "Blocks ads, trackers, cookie banners and pop-ups. Every feature is free.",
+  "minimum_chrome_version": "121",
+  "permissions": ["declarativeNetRequest", "storage", "unlimitedStorage", "activeTab", "alarms", "scripting", "webNavigation"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Stop Ad Positive" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["shared.js", "content.js"], "run_at": "document_start" }],
+  "declarative_net_request": { "rule_resources": [
+    { "id": "ads", "enabled": true, "path": "rules/ads.json" },
+    { "id": "trackers", "enabled": true, "path": "rules/trackers.json" },
+    { "id": "social", "enabled": false, "path": "rules/social.json" },
+    { "id": "distractions", "enabled": true, "path": "rules/distractions.json" }
+  ] }
+}

@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Stop Ad Positive settings</title><link rel="stylesheet" href="ui.css">
+<style>main{max-width:640px;margin:0 auto;padding:44px 20px 80px}h1{font-size:30px;margin:0 0 24px}h2{font-size:19px;margin:38px 0 4px}
+p{color:var(--soft);margin:0 0 12px}textarea,input[type=url]{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:11px}
+textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}.act{display:flex;gap:9px;flex-wrap:wrap;margin-top:9px}
+.msg{margin-top:9px;min-height:22px;color:var(--accent)}.list{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;overflow-wrap:anywhere}.list button{flex:none}</style>
+<main><h1>Settings</h1><div id="toggles"></div>
+<h2><label for="paused">Sites you support</label></h2><p>Nothing is blocked on these. One site per line.</p><textarea id="paused" spellcheck="false" placeholder="example.com"></textarea>
+<h2><label for="blocked">Always block</label></h2><p>Domains to block when other sites load them. One per line.</p><textarea id="blocked" spellcheck="false" placeholder="ads.example.com"></textarea>
+<div class="act"><button class="main" id="save">Save both lists</button></div><div class="msg" id="saved" role="status"></div>
+<h2><label for="url">Filter lists</label></h2><p>EasyList and EasyPrivacy are added for you and update every day. They are made by their own community and downloaded from them. You can add other lists here.</p>
+<input type="url" id="url" placeholder="https://"><div class="act"><button class="main" id="add">Add list</button><button id="easy">Add EasyList</button></div>
+<div class="msg" id="listmsg" role="status"></div><div id="lists"></div></main>
+<script src="shared.js"></script><script src="toggles.js"></script><script src="options.js"></script></html>

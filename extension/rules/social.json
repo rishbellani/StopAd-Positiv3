@@ -1,0 +1,22 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "requestDomains": [
+    "platform.twitter.com",
+    "platform.linkedin.com",
+    "assets.pinterest.com",
+    "addthis.com",
+    "sharethis.com",
+    "addtoany.com",
+    "staticxx.facebook.com",
+    "widgets.getpocket.com"
+   ],
+   "domainType": "thirdParty"
+  }
+ }
+]

@@ -1,0 +1,54 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "requestDomains": [
+    "google-analytics.com",
+    "googletagmanager.com",
+    "hotjar.com",
+    "mixpanel.com",
+    "amplitude.com",
+    "segment.io",
+    "scorecardresearch.com",
+    "quantserve.com",
+    "quantcount.com",
+    "fullstory.com",
+    "mouseflow.com",
+    "crazyegg.com",
+    "clarity.ms",
+    "bat.bing.com",
+    "chartbeat.com",
+    "chartbeat.net",
+    "mc.yandex.ru",
+    "bluekai.com",
+    "demdex.net",
+    "krxd.net",
+    "omtrdc.net",
+    "everesttech.net",
+    "tapad.com",
+    "id5-sync.com",
+    "connect.facebook.net",
+    "analytics.tiktok.com",
+    "px.ads.linkedin.com",
+    "snap.licdn.com",
+    "sc-static.net",
+    "ct.pinterest.com",
+    "analytics.twitter.com",
+    "static.ads-twitter.com",
+    "parsely.com",
+    "luckyorange.com",
+    "inspectlet.com",
+    "statcounter.com",
+    "branch.io",
+    "kochava.com",
+    "appsflyer.com",
+    "heapanalytics.com"
+   ],
+   "domainType": "thirdParty"
+  }
+ }
+]
