@@ -14,20 +14,22 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 | https://publikhq.com/stop-ad-positive | publik listing, slug `stop-ad-positive` |
 
 ## Status
-- Done: 1.2.1 is on `main` and on the download page. It has Sign in with publik and the bug button.
-- **Open: the publik listing is on hold and its page says "Page not found".** The dashboard asked for the sign-in module and the bug button. Both have been on `main` since 1.2.0, but publik had not read the new version when this was written.
-- Not confirmed by a person: signing in with a real publik account, and blocking on the real YouTube and social sites. The tests use practice pages.
+- 1.2.1 is on `main`, on the download page, in the GitHub release `v1.2.1`, and **live on publik**, which shows it as "publik verified".
+- The owner installed 1.2.1 on Chrome 138 and signed in with a real publik account. Both worked.
+- Not confirmed by a person: blocking on the real YouTube and social sites. The tests use practice pages.
+- publik's scan noted that no GitHub Actions workflow builds the release zip. It went live anyway. The owner said no to adding one for now, so ask first.
 
-## Next steps
-1. The owner publishes a GitHub release, tag `v1.2.1`, with `stop-ad-positive-chrome-1.2.1.zip` attached. Claude Code cloud sessions are not allowed to create releases.
-2. In publik's Builder Studio, open the app and look for "Check GitHub for a new release now". Without it, publik says it checks within about a day.
-3. If the app is still held after that, contact publik.
-4. The branch `publik-sign-in` is merged and can be deleted.
+## Release a new version
+1. Follow "Make a change" below.
+2. Build the release zip. The owner publishes the GitHub release with it attached: Claude Code cloud sessions are not allowed to create releases.
+3. The owner presses "Check GitHub for a new release now" in publik's Builder Studio (the app, then Listing). publik may hold it for a quick review.
+
+The branch `publik-sign-in` is merged and can be deleted.
 
 To make the release zip (`manifest.json` must be at the top of it):
 
 ```sh
-cd extension && zip -r ../stop-ad-positive-chrome-1.2.1.zip . -x '_metadata/*'
+cd extension && zip -r ../stop-ad-positive-chrome-VERSION.zip . -x '_metadata/*'
 ```
 
 ## How it works
