@@ -14,7 +14,7 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 | https://publikhq.com/stop-ad-positive | publik listing, slug `stop-ad-positive` |
 
 ## Status
-- 1.2.2 (a better ad counter) is on `main`, on the download page and in the GitHub release `v1.2.2`. publik found it, its scan flagged something, and it is **waiting for publik's review**. The owner has not tried 1.2.2 yet.
+- 1.2.2 (a better ad counter) is on `main`, on the download page and in the GitHub release `v1.2.2`. publik found it, its scan flagged something, and it is **waiting for publik's review**. The owner tried 1.2.2 and says the number looks right.
 - 1.2.1 is in the GitHub release `v1.2.1`, and **live on publik**, which shows it as "publik verified".
 - The owner installed 1.2.1 on Chrome 138 and signed in with a real publik account. Both worked.
 - Not confirmed by a person: blocking on the real YouTube and social sites. The tests use practice pages.
