@@ -39,6 +39,7 @@ cd extension && zip -r ../stop-ad-positive-chrome-VERSION.zip . -x '_metadata/*'
 - `extension/player.js`: runs inside YouTube pages. Removes the ad schedule, and skips an ad that starts anyway.
 - `extension/publik.ext.js`, `publik.html`, `publik-report.js`, `report.html`, `report.js`: publik's own modules. Changes: the slug, `USES_AI = false`, and `LOCK_STORAGE`.
 - `make_rules.py`: the small built-in domain lists.
+- `thumbnail.png`: the 16:9 app picture, used in the README, link previews and the publik listing.
 
 ## Make a change
 1. Edit the files in `extension/` and raise `version` in `manifest.json`.
