@@ -4,7 +4,7 @@ const ext = fs.mkdtempSync(path.join(os.tmpdir(), "sap-ext-"));
 fs.cpSync(path.resolve(__dirname, "../extension"), ext, { recursive: true });
 // Tests never talk to publik: no app token, and a made-up sign-in.
 fs.rmSync(path.join(ext, "publik-app-token.txt"), { force: true });
-const signIn = sw => sw.evaluate(() => chrome.storage.local.set({ "publik.install": { key: "pk_test", claimed: true, checkedAt: Date.now() }, "publik.count_use": false }));
+const signIn = sw => sw.evaluate(async () => { while (!globalThis.chrome?.storage) await new Promise(r => setTimeout(r, 50)); await chrome.storage.local.set({ "publik.install": { key: "pk_test", claimed: true, checkedAt: Date.now() }, "publik.count_use": false }); });
 const player = JSON.stringify({ videoDetails: { title: "v" }, adPlacements: [1], adSlots: [1], playerAds: [1] });
 const html = `<script>var ytInitialPlayerResponse = ${player};</script><div class="html5-video-player" id="mp"><video></video></div><div id="label"><ytd-rich-item-renderer id="lab"><span>Sponsored</span></ytd-rich-item-renderer></div>
 <div id="shorts-inner-container"><div id="w1"><ytd-reel-video-renderer id="s1">short one</ytd-reel-video-renderer></div>
@@ -12,7 +12,7 @@ const html = `<script>var ytInitialPlayerResponse = ${player};</script><div clas
 <div id="w3"><ytd-reel-video-renderer id="s2">short two</ytd-reel-video-renderer></div></div>
 <ytd-rich-item-renderer id="feedad"><ytd-ad-slot-renderer>Sponsored</ytd-ad-slot-renderer></ytd-rich-item-renderer><ytd-rich-item-renderer id="feed">video</ytd-rich-item-renderer>`;
 (async () => {
-  const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), "sap-")), { channel: "chromium", headless: true,
+  const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), "sap-")), { ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chromium" }), headless: true,
     args: ["--no-sandbox", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
   if (!ctx.serviceWorkers()[0]) await ctx.waitForEvent("serviceworker");
   await signIn(ctx.serviceWorkers()[0]);

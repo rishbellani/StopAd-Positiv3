@@ -13,7 +13,8 @@ export const APP_SLUG = "stop-ad-positive";
 /** false: the extension calls no model. It still signs in and counts users; it stores no choice. */
 export const USES_AI = false;
 /** true: content scripts cannot read chrome.storage.local, so no web page can ever reach the key (Chrome 140 or later). false: only when a content script of yours must read it. */
-export const LOCK_STORAGE = true;
+// Chrome 140 and later lock it. Older versions cannot, so there our content script simply never touches the storage.
+export const LOCK_STORAGE = Number(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? 0) >= 140;
 const ORIGIN = "https://publikhq.com";
 export const DEFAULT_BASE_URL = `${ORIGIN}/api/v1`;
 /** Ask for a tier, never a vendor model name. */

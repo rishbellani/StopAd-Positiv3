@@ -4,7 +4,7 @@ const ext = fs.mkdtempSync(path.join(os.tmpdir(), "sap-ext-")), shots = process.
 fs.cpSync(path.resolve(__dirname, "../extension"), ext, { recursive: true });
 // Tests never talk to publik: no app token, and a made-up sign-in.
 fs.rmSync(path.join(ext, "publik-app-token.txt"), { force: true });
-const signIn = sw => sw.evaluate(() => chrome.storage.local.set({ "publik.install": { key: "pk_test", claimed: true, checkedAt: Date.now() }, "publik.count_use": false }));
+const signIn = sw => sw.evaluate(async () => { while (!globalThis.chrome?.storage) await new Promise(r => setTimeout(r, 50)); await chrome.storage.local.set({ "publik.install": { key: "pk_test", claimed: true, checkedAt: Date.now() }, "publik.count_use": false }); });
 const html = `<body style="overflow:hidden"><h1>Story</h1><p id="promo">promo</p><ins class="adsbygoogle">ad</ins><div id="onetrust-consent-sdk">cookies</div><div id="intercom-container">chat</div><div class="fb-like">like</div><div class="list-ad">x</div><div class="site-ad">s</div><div class="not-here">n</div><div class="kept-here">y</div><div class="kept-elsewhere">z</div>
 <script>window.r={};for(const h of ["adnxs.com","scorecardresearch.com","platform.twitter.com","mine.test","listed.test","fine.test"]){fetch("http://"+h+":PORT/x").then(()=>r[h]=1,()=>r[h]=0)}</script>`;
 (async () => {
@@ -12,7 +12,7 @@ const html = `<body style="overflow:hidden"><h1>Story</h1><p id="promo">promo</p
     if (q.url === "/list.txt") return s.end("! c\n||listed.test^\n##.list-ad\n##.kept-here\n##.kept-elsewhere\nnews.test#@#.kept-here\nother.test#@#.kept-elsewhere\n##:-abp-has(x)\nfoo.com##.no\nnews.test##.site-ad\nother.test##.not-here\n/banner-ads/*\n@@/banner-ads/ok^\n||popad.test^$popup\n");
     s.setHeader("Content-Type", "text/html"); s.end(q.url === "/x" ? "ok" : html.replace("PORT", srv.address().port)); }).listen(0);
   const port = srv.address().port, ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), "sap-")), {
-    channel: "chromium", headless: true, viewport: { width: 1000, height: 800 }, proxy: undefined,
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chromium" }), headless: true, viewport: { width: 1000, height: 800 }, proxy: undefined,
     args: ["--no-sandbox", "--no-proxy-server", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--host-resolver-rules=MAP * 127.0.0.1"] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker"), id = sw.url().split("/")[2];
   const errs = [], gate = await ctx.newPage(); gate.on("pageerror", e => errs.push(e.message));
@@ -37,7 +37,17 @@ const html = `<body style="overflow:hidden"><h1>Story</h1><p id="promo">promo</p
   await o.fill("#url", `http://lists.test:${port}/list.txt`); await o.click("#add"); await o.waitForFunction(() => listmsg.textContent === "List added"); r = await visit(); assert.equal(r["listed.test"], 0); assert(!await vis(".list-ad") && await vis(".kept-here") && !await vis(".kept-elsewhere") && !await vis(".site-ad") && await vis(".not-here"));
   const get = u => page.evaluate(u => fetch(u).then(() => 1, () => 0), u);
   assert.deepEqual([await get(`http://fine.test:${port}/banner-ads/x`), await get(`http://fine.test:${port}/banner-ads/ok`)], [0, 1]); ok("address patterns and exceptions work");
-  const opens = async h => { const n = ctx.pages().length; await page.evaluate(u => { document.body.onclick = () => window.open(u); }, `http://${h}:${port}/x`); await page.bringToFront(); await page.click("h1"); await page.waitForTimeout(700); const left = ctx.pages().length - n; for (const q of ctx.pages()) if (q.url().includes(h)) await q.close(); await page.evaluate(() => { document.body.onclick = null; }); return left; };
+  // Playwright pauses each new tab, so the page that opens one can hang when the extension closes that tab first.
+  // Only the test does this. A throwaway page does the opening, and Chrome itself is asked which tabs are left.
+  const opens = async h => {
+    const w = await ctx.newPage(); await w.goto(`http://news.test:${port}/x`);
+    const cdp = await ctx.newCDPSession(w);
+    cdp.send("Runtime.evaluate", { expression: `void window.open("http://${h}:${port}/x")`, userGesture: true }).catch(() => {});
+    await o.waitForTimeout(900);
+    const left = await sw.evaluate(async h => { const t = (await chrome.tabs.query({})).filter(t => ((t.url || "") + (t.pendingUrl || "")).includes(h)); await chrome.tabs.remove(t.map(x => x.id)); return t.length; }, "//" + h);
+    w.close().catch(() => {});
+    return left;
+  };
   assert.deepEqual([await opens("popad.test"), await opens("fine.test")], [0, 1]); ok("ad pop-up tab closed, normal new tab kept"); ok("filter list works");
   if (shots) await o.screenshot({ path: shots + "/options.png", fullPage: true });
   await sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find(t => (t.url || "").includes("news.test")); await chrome.tabs.sendMessage(t.id, "pick"); });
