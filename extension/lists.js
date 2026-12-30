@@ -62,3 +62,4 @@ function networkRule(line, out) {
   if (plain) cond.requestDomains = [plain]; else cond.urlFilter = pattern;
   out.net.push({ allow, cond });
 }
+globalThis.parseList = parseList;

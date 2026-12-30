@@ -1,3 +1,9 @@
+import { bugButton, ensureSignedIn, openPublik } from "./publik.ext.js";
+
+document.querySelector("header").append(bugButton());
+await ensureSignedIn(); // everything below waits until the person is signed in
+document.getElementById("account").onclick = () => openPublik();
+
 (async () => {
   const $ = id => document.getElementById(id);
   drawToggles($("toggles"));

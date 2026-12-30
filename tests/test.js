@@ -2,6 +2,9 @@
 const { chromium } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), assert = require("assert");
 const ext = fs.mkdtempSync(path.join(os.tmpdir(), "sap-ext-")), shots = process.argv[2];
 fs.cpSync(path.resolve(__dirname, "../extension"), ext, { recursive: true });
+// Tests never talk to publik: no app token, and a made-up sign-in.
+fs.rmSync(path.join(ext, "publik-app-token.txt"), { force: true });
+const signIn = sw => sw.evaluate(() => chrome.storage.local.set({ "publik.install": { key: "pk_test", claimed: true, checkedAt: Date.now() }, "publik.count_use": false }));
 const html = `<body style="overflow:hidden"><h1>Story</h1><p id="promo">promo</p><ins class="adsbygoogle">ad</ins><div id="onetrust-consent-sdk">cookies</div><div id="intercom-container">chat</div><div class="fb-like">like</div><div class="list-ad">x</div><div class="site-ad">s</div><div class="not-here">n</div><div class="kept-here">y</div><div class="kept-elsewhere">z</div>
 <script>window.r={};for(const h of ["adnxs.com","scorecardresearch.com","platform.twitter.com","mine.test","listed.test","fine.test"]){fetch("http://"+h+":PORT/x").then(()=>r[h]=1,()=>r[h]=0)}</script>`;
 (async () => {
@@ -12,7 +15,15 @@ const html = `<body style="overflow:hidden"><h1>Story</h1><p id="promo">promo</p
     channel: "chromium", headless: true, viewport: { width: 1000, height: 800 }, proxy: undefined,
     args: ["--no-sandbox", "--no-proxy-server", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--host-resolver-rules=MAP * 127.0.0.1"] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker"), id = sw.url().split("/")[2];
-  const page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message));
+  const errs = [], gate = await ctx.newPage(); gate.on("pageerror", e => errs.push(e.message));
+  for (const f of ["popup.html", "options.html"]) {
+    await gate.goto(`chrome-extension://${id}/${f}`); await gate.locator("publik-gate").waitFor(); await gate.waitForTimeout(300);
+    if (shots) await gate.screenshot({ path: `${shots}/gate-${f}.png` });
+    assert(!await gate.locator("#toggles").isVisible() && !await gate.locator("#settings, #save").first().isVisible());
+  }
+  await gate.close(); console.log("ok  popup and settings stay locked until sign-in");
+  await signIn(sw);
+  const page = await ctx.newPage(); page.on("pageerror", e => errs.push(e.message));
   const visit = async () => { await page.waitForTimeout(500); await page.goto(`http://news.test:${port}/`); await page.waitForFunction(() => Object.keys(r).length === 6); await page.waitForTimeout(700); return page.evaluate(() => r); };
   const vis = q => page.locator(q).isVisible(), ok = m => console.log("ok  " + m);
   let r = await visit();
@@ -42,5 +53,11 @@ const html = `<body style="overflow:hidden"><h1>Story</h1><p id="promo">promo</p
   q = await popup(); if (shots) await q.screenshot({ path: shots + "/popup-site.png" });
   await q.click("#unhide"); await q.waitForTimeout(300); assert(await vis("#promo"));
   await q.click("#pause"); await q.waitForTimeout(600); r = await visit(); assert.equal(r["adnxs.com"], 1); ok("popup resume, unhide and pause work");
+  assert.equal(await page.evaluate(() => typeof chrome === "undefined" || !chrome.storage), true);
+  const sent = []; await ctx.route("https://publikhq.com/api/report", r => { sent.push(r.request().postData() || r.request().postDataBuffer().toString("latin1")); return r.fulfill({ json: { ok: true, statusPath: "/reports/test" } }); });
+  const [rep] = await Promise.all([ctx.waitForEvent("page"), o.getByRole("button", { name: "Report a Bug" }).click()]); rep.on("pageerror", e => errs.push(e.message));
+  await rep.locator("textarea").first().fill("The test found a bug on a page."); if (shots) await rep.screenshot({ path: shots + "/report.png" });
+  await rep.getByRole("button", { name: "Send Report" }).click(); await rep.getByText("Report sent").first().waitFor({ timeout: 5000 });
+  assert(sent.length === 1 && sent[0].includes("stop-ad-positive") && sent[0].includes("The test found a bug")); ok("bug report opens and sends");
   assert.deepEqual(errs, []); ok("no script errors"); await ctx.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

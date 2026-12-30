@@ -1,5 +1,5 @@
 # Stop Ad Positive
-An original ad blocker for Chrome, Edge and Brave (Manifest V3). Every feature is free.
+An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 140 or later). Every feature is free. People sign in with a publik account to open the popup and settings.
 
 - `extension/`: the extension. Load it from `chrome://extensions` with Developer mode on, then Load unpacked.
 - `index.html` and `logo.svg`: the download page, hosted by GitHub Pages. `site/stop-ad-positive.zip` is the download.

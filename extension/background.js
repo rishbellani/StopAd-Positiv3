@@ -1,4 +1,8 @@
-importScripts("shared.js", "lists.js");
+import "./shared.js";
+import "./lists.js";
+import { background } from "./publik.ext.js";
+
+background(); // Sign in with publik
 const RULESETS = ["ads", "trackers", "social", "distractions"];
 const STARTER_LISTS = [
   { url: "https://easylist.to/easylist/easylist.txt", group: "ads" },
@@ -87,6 +91,30 @@ async function refresh() {
   if (done.some((l, i) => l.at !== list[i].at)) await applyLists();
 }
 
+// Web pages' scripts cannot read our storage, so the content script asks for what its page needs.
+async function pageRules(host) {
+  const s = await store.get({ on: DEFAULTS.on, paused: [], hidden: {} }), name = cleanHost(host);
+  if (covers(s.paused, name)) return { off: true };
+  const names = parents(host), site = { h: [], s: [], g: false };
+  if (!s.on.ads) return { on: s.on, hidden: s.hidden[name] || [], site, listCss: "" };
+  const got = await store.get([...new Set(names.map(bucket))]);
+  for (const d of names) {
+    const b = got[bucket(d)];
+    if (!b || !Object.hasOwn(b, d)) continue;
+    site.h.push(...b[d].h); site.s.push(...b[d].s); site.g ||= !!b[d].g;
+  }
+  const { listCss } = site.g ? { listCss: "" } : await store.get({ listCss: "" });
+  return { on: s.on, hidden: s.hidden[name] || [], site, listCss };
+}
+async function hide(host, selector) {
+  const { hidden } = await store.get({ hidden: {} }), name = cleanHost(host);
+  hidden[name] = [...new Set([...(hidden[name] || []), selector])];
+  await store.set({ hidden });
+}
+async function tellTabs() {
+  for (const t of await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] })) chrome.tabs.sendMessage(t.id, "refresh").catch(() => {});
+}
+
 const messages = {
   async add(url) {
     const { listInfo } = await store.get({ listInfo: [] });
@@ -108,8 +136,14 @@ const messages = {
 let queue = Promise.resolve();
 const run = job => { const p = queue.then(job); queue = p.catch(e => console.error("Update failed", e)); return p; };
 
-chrome.runtime.onMessage.addListener((m, _, reply) => {
-  if (!messages[m?.do]) return;
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || !sender.url) return;
+  if (m?.do === "rules" || m?.do === "hide") { // from a web page: it can only ask about its own site
+    const host = new URL(sender.url).hostname.toLowerCase();
+    (m.do === "rules" ? pageRules(host) : run(() => hide(host, String(m.selector)))).then(reply, () => reply(null));
+    return true;
+  }
+  if (!Object.hasOwn(messages, m?.do ?? "") || !sender.url.startsWith(chrome.runtime.getURL(""))) return;
   run(() => messages[m.do](m.url)).then(error => reply({ error }), e => reply({ error: e.message }));
   return true;
 });
@@ -122,7 +156,9 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 chrome.runtime.onStartup.addListener(() => { chrome.alarms.create("lists", { periodInMinutes: 60 }); run(applySettings); run(refresh); });
 chrome.alarms.onAlarm.addListener(() => run(refresh));
-chrome.storage.onChanged.addListener(c => {
+chrome.storage.onChanged.addListener((c, area) => {
+  if (area !== "local") return;
+  if (c.on || c.paused || c.hidden || c.listCss) tellTabs();
   if (c.on || c.paused || c.blocked) run(applySettings);
   if (c.on && (c.on.oldValue?.ads !== c.on.newValue?.ads || c.on.oldValue?.trackers !== c.on.newValue?.trackers)) run(applyLists);
 });

@@ -2,6 +2,9 @@
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path"), os = require("os"), assert = require("assert");
 const ext = fs.mkdtempSync(path.join(os.tmpdir(), "sap-ext-"));
 fs.cpSync(path.resolve(__dirname, "../extension"), ext, { recursive: true });
+// Tests never talk to publik: no app token, and a made-up sign-in.
+fs.rmSync(path.join(ext, "publik-app-token.txt"), { force: true });
+const signIn = sw => sw.evaluate(() => chrome.storage.local.set({ "publik.install": { key: "pk_test", claimed: true, checkedAt: Date.now() }, "publik.count_use": false }));
 const player = JSON.stringify({ videoDetails: { title: "v" }, adPlacements: [1], adSlots: [1], playerAds: [1] });
 const html = `<script>var ytInitialPlayerResponse = ${player};</script><div class="html5-video-player" id="mp"><video></video></div><div id="label"><ytd-rich-item-renderer id="lab"><span>Sponsored</span></ytd-rich-item-renderer></div>
 <div id="shorts-inner-container"><div id="w1"><ytd-reel-video-renderer id="s1">short one</ytd-reel-video-renderer></div>
@@ -12,6 +15,7 @@ const html = `<script>var ytInitialPlayerResponse = ${player};</script><div clas
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), "sap-")), { channel: "chromium", headless: true,
     args: ["--no-sandbox", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
   if (!ctx.serviceWorkers()[0]) await ctx.waitForEvent("serviceworker");
+  await signIn(ctx.serviceWorkers()[0]);
   for (let i = 0; i < 40 && !await ctx.serviceWorkers()[0].evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length); i++) await new Promise(r => setTimeout(r, 100));
   await ctx.route("**/*", r => r.fulfill({ contentType: "text/html", body: html }));
   const page = await ctx.newPage(), vis = q => page.locator(q).isVisible();

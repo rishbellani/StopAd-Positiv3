@@ -19,3 +19,6 @@ function toDomain(text) {
   try { t = new URL(t.includes("://") ? t : "http://" + t).hostname; } catch { return null; }
   return /^([a-z0-9_-]+\.)+[a-z][a-z0-9-]+$/.test(t) ? cleanHost(t) : null;
 }
+
+// The worker is a module, so it reaches these through globalThis.
+Object.assign(globalThis, { DEFAULTS, cleanHost, covers, bucket, parents, toDomain });

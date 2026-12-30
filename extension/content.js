@@ -38,13 +38,14 @@
   const rule = list => list.map(s => `${s}{display:none!important}`).join("\n");
 
   async function apply() {
-    const s = await chrome.storage.local.get({ on: DEFAULTS.on, paused: [], hidden: {} });
-    if (covers(s.paused, host)) { style.textContent = ""; return; }
+    const s = await chrome.runtime.sendMessage({ do: "rules" }).catch(() => null);
+    if (!s) return;
+    if (s.off) { style.textContent = ""; return; }
     let css = Object.keys(SELECTORS).filter(k => s.on[k]).map(k => rule(SELECTORS[k])).join("\n");
-    css += "\n" + rule(s.hidden[host] || []);
+    css += "\n" + rule(s.hidden);
     if (s.on.ads) {
       for (const [site, list] of SITE_ADS) if (site.test(host)) css += "\n" + rule(list);
-      css += "\n[data-sap-ad]{display:none!important}\n" + await listRules();
+      css += "\n[data-sap-ad]{display:none!important}\n" + listRules(s);
       watchLabels();
     }
     style.textContent = css;
@@ -52,16 +53,9 @@
     if (s.on.cookies) freeScroll();
   }
 
-  async function listRules() {
-    const names = parents(location.hostname.toLowerCase());
-    const got = await chrome.storage.local.get([...new Set(names.map(bucket))]);
-    const mine = names.map(d => got[bucket(d)]).flatMap((b, i) => b && Object.hasOwn(b, names[i]) ? [b[names[i]]] : []);
-    const keep = new Set(mine.flatMap(m => m.s));
-    let css = rule(mine.flatMap(m => m.h).filter(q => !keep.has(q)));
-    if (mine.some(m => m.g)) return css;
-    const { listCss = "" } = await chrome.storage.local.get("listCss");
-    const lines = new Set([...keep].map(q => rule([q])));
-    return css + "\n" + (lines.size ? listCss.split("\n").filter(l => !lines.has(l)).join("\n") : listCss);
+  function listRules({ site, listCss }) {
+    const keep = new Set(site.s), lines = new Set(site.s.map(q => rule([q])));
+    return rule(site.h.filter(q => !keep.has(q))) + "\n" + (lines.size ? listCss.split("\n").filter(l => !lines.has(l)).join("\n") : listCss);
   }
 
   let watching = false;
@@ -129,9 +123,7 @@
       const el = e.target;
       stopPicking();
       if (el === document.body || el === document.documentElement) return;
-      const { hidden } = await chrome.storage.local.get({ hidden: {} });
-      hidden[host] = [...new Set([...(hidden[host] || []), selectorFor(el)])];
-      await chrome.storage.local.set({ hidden });
+      await chrome.runtime.sendMessage({ do: "hide", selector: selectorFor(el) }).catch(() => {});
     };
     const key = e => { if (e.key === "Escape") { swallow(e); stopPicking(); } };
     const on = [["mousemove", move], ["mousedown", swallow], ["mouseup", swallow], ["click", click], ["keydown", key]];
@@ -139,7 +131,6 @@
     stopPicking = () => { on.forEach(([t, f]) => removeEventListener(t, f, true)); box.remove(); tip.remove(); frames.remove(); stopPicking = null; };
   }
 
-  chrome.runtime.onMessage.addListener((m, _, reply) => { if (m === "pick") { pick(); reply(true); } });
-  chrome.storage.onChanged.addListener(c => { if (c.on || c.paused || c.hidden || c.listCss) apply(); });
+  chrome.runtime.onMessage.addListener((m, _, reply) => { if (m === "pick") { pick(); reply(true); } if (m === "refresh") apply(); });
   apply();
 })();
