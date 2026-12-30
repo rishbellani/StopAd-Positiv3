@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Stop Ad Positive",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Blocks ads, trackers, cookie banners and pop-ups. Every feature is free.",
   "minimum_chrome_version": "121",
-  "permissions": ["declarativeNetRequest", "storage", "unlimitedStorage", "activeTab", "alarms", "scripting", "webNavigation"],
+  "permissions": ["declarativeNetRequest", "storage", "unlimitedStorage", "activeTab", "alarms", "scripting", "webNavigation", "webRequest"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_popup": "popup.html", "default_title": "Stop Ad Positive" },

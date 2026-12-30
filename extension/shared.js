@@ -6,6 +6,8 @@ const DEFAULTS = {
   hidden: {},      // hostname -> CSS selectors picked by hand
   listInfo: []     // [{url, group, domains, selectors, at, error}]
 };
+// Marks what it hides, so the page can count the ads.
+const HIDE_AD = "{display:none!important;--sap-ad:1}";
 const cleanHost = h => h.replace(/^www\./, "").toLowerCase();
 const covers = (list, host) => list.some(p => host === p || host.endsWith("." + p));
 
@@ -21,4 +23,4 @@ function toDomain(text) {
 }
 
 // The worker is a module, so it reaches these through globalThis.
-Object.assign(globalThis, { DEFAULTS, cleanHost, covers, bucket, parents, toDomain });
+Object.assign(globalThis, { DEFAULTS, HIDE_AD, cleanHost, covers, bucket, parents, toDomain });

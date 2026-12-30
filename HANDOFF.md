@@ -1,6 +1,6 @@
 # Handoff
 
-Where Stop Ad Positive stands, for the next person or coding agent. Last updated 2026-12-30, version 1.2.1.
+Where Stop Ad Positive stands, for the next person or coding agent. Last updated 2026-12-30, version 1.2.2.
 
 The owner is new to coding. Use plain words, give one step at a time, and say exactly what to click.
 
@@ -14,7 +14,8 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 | https://publikhq.com/stop-ad-positive | publik listing, slug `stop-ad-positive` |
 
 ## Status
-- 1.2.1 is on `main`, on the download page, in the GitHub release `v1.2.1`, and **live on publik**, which shows it as "publik verified".
+- 1.2.2 (a better ad counter) is on `main` and on the download page. **Still to do:** the owner publishes the GitHub release `v1.2.2`, then checks publik.
+- 1.2.1 is in the GitHub release `v1.2.1`, and **live on publik**, which shows it as "publik verified".
 - The owner installed 1.2.1 on Chrome 138 and signed in with a real publik account. Both worked.
 - Not confirmed by a person: blocking on the real YouTube and social sites. The tests use practice pages.
 - publik's scan noted that no GitHub Actions workflow builds the release zip. It went live anyway. The owner said no to adding one for now, so ask first.
@@ -34,6 +35,7 @@ cd extension && zip -r ../stop-ad-positive-chrome-VERSION.zip . -x '_metadata/*'
 
 ## How it works
 - `extension/background.js`: turns lists and settings into blocking rules, updates the lists daily, closes pop-up ad tabs, answers the content script.
+- `extension/counter.js`: counts the ads and trackers of each page for the number on the icon and the popup. It is an estimate; the top of the file says how. The addresses stay in session memory.
 - `extension/lists.js`: reads EasyList and EasyPrivacy, which are downloaded from easylist.to.
 - `extension/content.js`: hides ad boxes, cookie banners and labelled sponsored posts; also the "hide something" picker.
 - `extension/player.js`: runs inside YouTube pages. Removes the ad schedule, and skips an ad that starts anyway.
@@ -43,7 +45,7 @@ cd extension && zip -r ../stop-ad-positive-chrome-VERSION.zip . -x '_metadata/*'
 
 ## Make a change
 1. Edit the files in `extension/` and raise `version` in `manifest.json`.
-2. Run `node tests/test.js` and `node tests/youtube.js` (needs Playwright). Set `CHROME_PATH` to test another Chrome.
+2. Run `node tests/test.js`, `node tests/youtube.js` and `node tests/count.js` (needs Playwright). Set `CHROME_PATH` to test another Chrome.
 3. Run `sh build.sh`, then commit and push to `main`. The download page updates in a minute or two.
 
 ## Good to know

@@ -1,8 +1,10 @@
 import "./shared.js";
 import "./lists.js";
 import { background } from "./publik.ext.js";
+import { startCounter, counts, report, forgetKinds } from "./counter.js";
 
 background(); // Sign in with publik
+startCounter();
 const RULESETS = ["ads", "trackers", "social", "distractions"];
 const STARTER_LISTS = [
   { url: "https://easylist.to/easylist/easylist.txt", group: "ads" },
@@ -36,6 +38,12 @@ async function applySettings() {
 async function applyLists() {
   const { on, listInfo } = await store.get({ on: DEFAULTS.on, listInfo: [] });
   const data = await store.get(listInfo.map(l => "list:" + l.url));
+  const adLists = listInfo.filter(l => l.group === "ads" && on.ads).map(l => data["list:" + l.url]).filter(p => p?.net);
+  const adHosts = new Set(adLists.flatMap(p => p.domains)), adPatterns = [];
+  for (const { allow, cond } of adLists.flatMap(p => p.net)) {
+    if (allow) continue;
+    if (cond.requestDomains) cond.requestDomains.forEach(d => adHosts.add(d)); else adPatterns.push(cond.urlFilter);
+  }
   const active = listInfo.filter(l => on[l.group] && data["list:" + l.url]?.net).map(l => data["list:" + l.url]);
   const block = [], allow = [], sites = {}, css = new Set(), popups = new Set(), domains = new Set();
   for (let i = 0; i < 256; i++) sites["site:" + i] = {};
@@ -48,7 +56,8 @@ async function applyLists() {
     for (const [d, v] of Object.entries(p.site)) { const e = entry(d); e.h.push(...v.h); e.s.push(...v.s); }
     p.noGeneric.forEach(d => { entry(d).g = 1; });
   }
-  await store.set({ ...sites, popups: [...popups], listCss: [...css].map(q => `${q}{display:none!important}`).join("\n") });
+  await store.set({ ...sites, popups: [...popups], listCss: [...css].map(q => q + HIDE_AD).join("\n"), adHosts: [...adHosts], adPatterns });
+  forgetKinds();
 
   let rules = [];
   if (domains.size) rules.push({ priority: 2, action: { type: "block" }, condition: { requestDomains: [...domains], domainType: "thirdParty" } });
@@ -116,6 +125,7 @@ async function tellTabs() {
 }
 
 const messages = {
+  counts() {}, // answered below, without waiting for list updates
   async add(url) {
     const { listInfo } = await store.get({ listInfo: [] });
     const starter = STARTER_LISTS.find(l => l.url === url);
@@ -143,22 +153,25 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     (m.do === "rules" ? pageRules(host) : run(() => hide(host, String(m.selector)))).then(reply, () => reply(null));
     return true;
   }
+  if (m?.do === "found") { if (sender.tab && sender.frameId === 0) report(sender.tab.id, m).catch(() => {}); return; }
   if (!Object.hasOwn(messages, m?.do ?? "") || !sender.url.startsWith(chrome.runtime.getURL(""))) return;
+  if (m.do === "counts") { counts(m.tabId).then(reply, () => reply(null)); return true; }
   run(() => messages[m.do](m.url)).then(error => reply({ error }), e => reply({ error: e.message }));
   return true;
 });
 chrome.runtime.onInstalled.addListener(() => {
-  dnr.setExtensionActionOptions({ displayActionCountAsBadgeText: true });
+  dnr.setExtensionActionOptions({ displayActionCountAsBadgeText: false });
   chrome.action.setBadgeBackgroundColor({ color: "#000000" });
   chrome.action.setBadgeTextColor({ color: "#FFFFFF" });
   chrome.alarms.create("lists", { periodInMinutes: 60 });
-  run(applySettings); run(refresh);
+  run(applySettings); run(refresh); run(applyLists); // an update can change how lists are stored
 });
 chrome.runtime.onStartup.addListener(() => { chrome.alarms.create("lists", { periodInMinutes: 60 }); run(applySettings); run(refresh); });
 chrome.alarms.onAlarm.addListener(() => run(refresh));
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== "local") return;
   if (c.on || c.paused || c.hidden || c.listCss) tellTabs();
+  if (c.blocked) forgetKinds();
   if (c.on || c.paused || c.blocked) run(applySettings);
   if (c.on && (c.on.oldValue?.ads !== c.on.newValue?.ads || c.on.oldValue?.trackers !== c.on.newValue?.trackers)) run(applyLists);
 });

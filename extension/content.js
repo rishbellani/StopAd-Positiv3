@@ -35,27 +35,65 @@
   ];
   const host = cleanHost(location.hostname);
   const style = document.createElement("style");
-  const rule = list => list.map(s => `${s}{display:none!important}`).join("\n");
+  const rule = list => list.map(s => `${s}{display:none!important}`).join("\n"), adRule = list => list.map(s => s + HIDE_AD).join("\n");
 
   async function apply() {
     const s = await chrome.runtime.sendMessage({ do: "rules" }).catch(() => null);
     if (!s) return;
-    if (s.off) { style.textContent = ""; return; }
-    let css = Object.keys(SELECTORS).filter(k => s.on[k]).map(k => rule(SELECTORS[k])).join("\n");
+    if (s.off) { style.textContent = ""; countSoon(); return; }
+    let css = Object.keys(SELECTORS).filter(k => s.on[k]).map(k => (k === "ads" ? adRule : rule)(SELECTORS[k])).join("\n");
     css += "\n" + rule(s.hidden);
     if (s.on.ads) {
-      for (const [site, list] of SITE_ADS) if (site.test(host)) css += "\n" + rule(list);
-      css += "\n[data-sap-ad]{display:none!important}\n" + listRules(s);
+      for (const [site, list] of SITE_ADS) if (site.test(host)) css += "\n" + adRule(list);
+      css += "\n[data-sap-ad]" + HIDE_AD + "\n" + listRules(s);
       watchLabels();
     }
     style.textContent = css;
     if (!style.isConnected) (document.head || document.documentElement).append(style);
     if (s.on.cookies) freeScroll();
+    countSoon();
   }
 
+  // ---- counting: tell the worker how many ads this page had ----
+  const youtube = /(^|\.)youtube\.com$/.test(host), FILLED = "img[src], iframe, video, a[href], picture, canvas";
+  const adVideos = new Set(), started = new Map(); // YouTube video id -> ads that began anyway
+  const videoId = () => new URLSearchParams(location.search).get("v") || location.pathname.match(/^\/shorts\/([\w-]+)/)?.[1] || "";
+  function countAds() {
+    let boxes = 0, left = 30000;
+    const walk = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_ELEMENT, el => {
+      if (--left < 0) return NodeFilter.FILTER_REJECT;
+      const css = getComputedStyle(el);
+      if (css.display !== "none") return NodeFilter.FILTER_SKIP;
+      // YouTube keeps empty ad holders on every page. Elsewhere an empty holder is an ad that was stopped.
+      if (css.getPropertyValue("--sap-ad") && (!youtube || el.querySelector(FILLED) || el.textContent.trim())) boxes++;
+      return NodeFilter.FILTER_REJECT; // boxes inside a hidden box are the same ad
+    });
+    walk.nextNode();
+    const id = videoId(), video = style.textContent && id ? Math.max(adVideos.has(id) ? 1 : 0, started.get(id) || 0) : 0;
+    chrome.runtime.sendMessage({ do: "found", boxes, video }).catch(() => {});
+  }
+  let counting = 0, pause = 1000;
+  const countSoon = () => {
+    counting ||= setTimeout(() => {
+      counting = 0;
+      if (!chrome.runtime?.id) return;
+      const t = performance.now();
+      countAds();
+      pause = Math.max(1000, (performance.now() - t) * 50); // never more than about 2% of the time
+    }, pause);
+  };
+  new MutationObserver(countSoon).observe(document, { childList: true, subtree: true });
+  addEventListener("pageshow", e => { if (e.persisted) countSoon(); });
+  document.addEventListener("sap-video-ad", e => {
+    const [what, id] = String(e.detail).split(":");
+    if (what === "removed") adVideos.add(id);
+    else started.set(videoId(), (started.get(videoId()) || 0) + 1);
+    countSoon();
+  });
+
   function listRules({ site, listCss }) {
-    const keep = new Set(site.s), lines = new Set(site.s.map(q => rule([q])));
-    return rule(site.h.filter(q => !keep.has(q))) + "\n" + (lines.size ? listCss.split("\n").filter(l => !lines.has(l)).join("\n") : listCss);
+    const keep = new Set(site.s), lines = new Set(site.s.map(q => adRule([q])));
+    return adRule(site.h.filter(q => !keep.has(q))) + "\n" + (lines.size ? listCss.split("\n").filter(l => !lines.has(l)).join("\n") : listCss);
   }
 
   let watching = false;

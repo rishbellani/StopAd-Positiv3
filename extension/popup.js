@@ -18,6 +18,13 @@ document.getElementById("account").onclick = () => openPublik();
   const s = await chrome.storage.local.get({ paused: [], hidden: {} });
   const off = covers(s.paused, host);
   $("host").textContent = off ? `Paused on ${host}` : `Working on ${host}`;
+  const say = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const showCount = async () => {
+    const n = await chrome.runtime.sendMessage({ do: "counts", tabId: tab.id }).catch(() => null);
+    $("count").textContent = !n || off ? "" : n.ads || n.trackers ? `About ${say(n.ads, "ad")} and ${say(n.trackers, "tracker")} blocked on this page` : "Nothing blocked on this page yet";
+  };
+  await showCount();
+  setInterval(showCount, 1000);
   $("pause").textContent = off ? "Turn back on for this site" : "Pause on this site";
   $("pause").onclick = async () => {
     const paused = off ? s.paused.filter(p => !covers([p], host)) : [...s.paused, host];
