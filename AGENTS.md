@@ -8,3 +8,5 @@
 - Bug button: `bugButton()` opens `extension/report.html`.
 - Self-test: load the extension, then open `chrome-extension://<id>/publik.html?self-test`.
 - Docs: https://publikhq.com/llms.txt, https://publikhq.com/sdk/publik.ext.js.md
+
+Read `HANDOFF.md` first. Update it when the status changes.

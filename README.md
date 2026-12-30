@@ -9,3 +9,5 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 
 ## License
 MIT. EasyList and EasyPrivacy are not part of this project; the extension downloads them from easylist.to.
+
+Current status and next steps: [HANDOFF.md](HANDOFF.md).
