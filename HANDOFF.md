@@ -1,6 +1,6 @@
 # Handoff
 
-Where Stop Ad Positive stands, for the next person or coding agent. Last updated 2026-12-30, version 1.2.3 (in testing).
+Where Stop Ad Positive stands, for the next person or coding agent. Last updated 2027-01-01, version 1.2.3.
 
 The owner is new to coding. Use plain words, give one step at a time, and say exactly what to click.
 
@@ -14,7 +14,7 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 | https://publikhq.com/stop-ad-positive | publik listing, slug `stop-ad-positive` |
 
 ## Status
-- **1.2.3 is on the branch `v1.2.3`, not released.** It adds the update message, a fixed extension ID (a new folder loads over the old one and keeps the settings), an instant skip for video ads, lighter work on YouTube, and more list rules ("Sponsored" boxes, pop-up addresses). The owner tries it on a Mac first. To release it: merge into `main`, then follow the steps below.
+- 1.2.3 is on `main` and on the download page. It adds the update message, a fixed extension ID (a new folder loads over the old one and keeps the settings), an instant skip for video ads, lighter work on YouTube, and more list rules. The owner tried it and says YouTube is fast. **Still to do:** the owner publishes the GitHub release `v1.2.3`, then checks publik.
 - The owner saw about 3 seconds of waiting when a YouTube video opened. A test build with a timer, on their Mac: taking the ad out of the data (what `player.js` does) 0.6 s on average over 4 videos; letting the ad start and skipping it 2.1 s over 7. So keep the first way. The lists were also set up twice after an install, which slowed pages down for a few seconds; now once, and never right when Chrome starts.
 - 1.2.2 (a better ad counter) is on `main`, on the download page, in the GitHub release `v1.2.2`, and **live on publik**, which shows it as "publik verified". The owner tried it and says the number looks right.
 - The owner installed 1.2.1 on Chrome 138 and signed in with a real publik account. Both worked.
