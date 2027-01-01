@@ -15,7 +15,7 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 
 ## Status
 - **1.2.3 is on the branch `v1.2.3`, not released.** It adds the update message, a fixed extension ID (a new folder loads over the old one and keeps the settings), an instant skip for video ads, lighter work on YouTube, and more list rules ("Sponsored" boxes, pop-up addresses). The owner tries it on a Mac first. To release it: merge into `main`, then follow the steps below.
-- The owner sees about 3 seconds of waiting when a YouTube video opens. The extension's own share was at most 0.2 s and is now about 0. YouTube does not play videos for the cloud machine, so the rest has not been measured.
+- The owner saw about 3 seconds of waiting when a YouTube video opened. A test build with a timer, on their Mac: taking the ad out of the data (what `player.js` does) 0.6 s on average over 4 videos; letting the ad start and skipping it 2.1 s over 7. So keep the first way. The lists were also set up twice after an install, which slowed pages down for a few seconds; now once, and never right when Chrome starts.
 - 1.2.2 (a better ad counter) is on `main`, on the download page, in the GitHub release `v1.2.2`, and **live on publik**, which shows it as "publik verified". The owner tried it and says the number looks right.
 - The owner installed 1.2.1 on Chrome 138 and signed in with a real publik account. Both worked.
 - Not confirmed by a person: blocking on the real YouTube and social sites. The tests use practice pages.

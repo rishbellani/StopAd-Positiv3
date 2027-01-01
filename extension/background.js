@@ -89,7 +89,8 @@ async function download(item) {
   } catch (e) { return { ...item, error: e.message }; }
 }
 
-async function refresh() {
+/** Downloads the lists that are a day old. Setting them up is heavy work, so it happens at most once. always: also when nothing was downloaded. */
+async function refresh(always = false) {
   const { listInfo, listFormat } = await store.get({ listInfo: [], listFormat: 1 });
   let list = listInfo.map(l => ({ group: "ads", ...l }));
   if (listFormat < 2) { // first run, or coming from version 1.0
@@ -101,9 +102,8 @@ async function refresh() {
     await store.set({ listInfo: list, listFormat: 3 });
   }
   const done = await Promise.all(list.map(l => Date.now() - (l.at || 0) > DAY ? download(l) : l));
-  if (done.every((l, i) => l === list[i])) return;
-  await store.set({ listInfo: done });
-  if (done.some((l, i) => l.at !== list[i].at)) await applyLists();
+  if (done.some((l, i) => l !== list[i])) await store.set({ listInfo: done });
+  if (always || done.some((l, i) => l.at !== list[i].at)) await applyLists();
 }
 
 // Web pages' scripts cannot read our storage, so the content script asks for what its page needs.
@@ -170,11 +170,12 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.action.setBadgeBackgroundColor({ color: "#000000" });
   chrome.action.setBadgeTextColor({ color: "#FFFFFF" });
   chrome.alarms.create("lists", { periodInMinutes: 60 });
-  run(applySettings); run(refresh); run(applyLists); // an update can change how lists are stored
+  run(applySettings); run(() => refresh(true)); // an update can change how lists are stored
   checkVersion();
 });
-chrome.runtime.onStartup.addListener(() => { chrome.alarms.create("lists", { periodInMinutes: 60 }); run(applySettings); run(refresh); checkVersion(); });
-chrome.alarms.onAlarm.addListener(() => { run(refresh); checkVersion(); });
+// Chrome keeps the rules while it is closed, so let the first pages load before looking for newer lists.
+chrome.runtime.onStartup.addListener(() => { chrome.alarms.create("lists", { delayInMinutes: 3, periodInMinutes: 60 }); run(applySettings); });
+chrome.alarms.onAlarm.addListener(() => { run(() => refresh()); checkVersion(); });
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== "local") return;
   if (c.on || c.paused || c.hidden || c.listCss) tellTabs();
