@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>Stop Ad Positive</title><link rel="stylesheet" href="ui.css">
 <style>body{width:330px;padding:16px}header{display:flex;gap:11px;align-items:center;margin-bottom:12px}header img{width:34px}
 header>button{margin-left:auto!important}header b{display:block;font-size:16px}#host{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
-#count{margin:0 0 12px;font-weight:700}#count:empty{display:none}#pause{width:100%;margin-bottom:8px}.foot,.two{display:grid;gap:8px}.foot{margin-top:10px}.two{grid-template-columns:1fr 1fr}</style>
+#update{border:2px solid #E5341F;border-radius:12px;padding:12px;margin-bottom:12px}#update b{display:block;margin-bottom:8px}#update button{width:100%}#count{margin:0 0 12px;font-weight:700}#count:empty{display:none}#pause{width:100%;margin-bottom:8px}.foot,.two{display:grid;gap:8px}.foot{margin-top:10px}.two{grid-template-columns:1fr 1fr}</style>
 <header><img src="icons/48.png" alt=""><div><b>Stop Ad Positive</b><span id="host"></span></div></header>
-<p id="count" role="status"></p><button id="pause" class="main"></button><div id="toggles"></div>
+<section id="update" hidden><b></b><button class="main">Get the update</button></section><p id="count" role="status"></p><button id="pause" class="main"></button><div id="toggles"></div>
 <div class="foot"><button id="pick">Hide something on this page</button><button id="unhide" hidden></button><div class="two"><button id="settings">Settings</button><button id="account">publik account</button></div></div>
 <script src="shared.js"></script><script src="toggles.js"></script><script type="module" src="popup.js"></script></html>

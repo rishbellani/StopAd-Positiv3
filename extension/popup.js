@@ -1,4 +1,5 @@
 import { bugButton, ensureSignedIn, openPublik } from "./publik.ext.js";
+import { SITE, newVersion } from "./update.js";
 
 document.querySelector("header").append(bugButton());
 await ensureSignedIn(); // everything below waits until the person is signed in
@@ -7,6 +8,12 @@ document.getElementById("account").onclick = () => openPublik();
 (async () => {
   const $ = id => document.getElementById(id);
   drawToggles($("toggles"));
+  const version = await newVersion();
+  if (version) {
+    $("update").hidden = false;
+    $("update").querySelector("b").textContent = `Version ${version} is ready`;
+    $("update").querySelector("button").onclick = () => chrome.tabs.create({ url: SITE + "#update" });
+  }
   $("settings").onclick = () => chrome.runtime.openOptionsPage();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!/^https?:/.test(tab?.url || "")) {

@@ -17,7 +17,9 @@
   const SITE_ADS = [
     [/(^|\.)youtube\.com$/, ["ytd-reel-video-renderer:has(ytd-ad-slot-renderer)", "#shorts-inner-container > *:has(ytd-ad-slot-renderer)",
       "ytd-rich-item-renderer:has(ytd-ad-slot-renderer)", "ytd-ad-slot-renderer", "ytd-in-feed-ad-layout-renderer",
-      "ytd-promoted-sparkles-web-renderer", "ytd-companion-slot-renderer", "#masthead-ad", "#player-ads", ".ytp-ad-overlay-container",
+      "ytd-promoted-sparkles-web-renderer", "ytd-companion-slot-renderer", "ytd-search-pyv-renderer", "ytd-promoted-video-renderer", "ytd-display-ad-renderer",
+      "ytd-video-masthead-ad-v3-renderer", "ytd-player-legacy-desktop-watch-ads-renderer", "ytd-ads-engagement-panel-content-renderer",
+      "ytm-rich-item-renderer:has(ad-slot-renderer)", "ad-slot-renderer", "ytm-companion-ad-renderer", "ytm-promoted-sparkles-web-renderer", "#masthead-ad", "#player-ads", ".ytp-ad-overlay-container",
       "ytd-engagement-panel-section-list-renderer[target-id='engagement-panel-ads']"]],
     [/(^|\.)google\.[a-z.]+$/, ["#tads", "#tadsb", "#bottomads", ".commercial-unit-desktop-top", ".commercial-unit-desktop-rhs"]],
     [/(^|\.)bing\.com$/, [".b_ad", ".b_adTop", ".b_adBottom"]],
@@ -45,8 +47,9 @@
     css += "\n" + rule(s.hidden);
     if (s.on.ads) {
       for (const [site, list] of SITE_ADS) if (site.test(host)) css += "\n" + adRule(list);
-      css += "\n[data-sap-ad]" + HIDE_AD + "\n" + listRules(s);
+      css += "\n[data-sap-ad],[data-sap-text]" + HIDE_AD + "\n" + listRules(s);
       watchLabels();
+      watchText(s.site.t);
     }
     style.textContent = css;
     if (!style.isConnected) (document.head || document.documentElement).append(style);
@@ -58,28 +61,45 @@
   const youtube = /(^|\.)youtube\.com$/.test(host), FILLED = "img[src], iframe, video, a[href], picture, canvas";
   const adVideos = new Set(), started = new Map(); // YouTube video id -> ads that began anyway
   const videoId = () => new URLSearchParams(location.search).get("v") || location.pathname.match(/^\/shorts\/([\w-]+)/)?.[1] || "";
-  function countAds() {
+  // YouTube pages are huge, so look only at its known ad boxes there, never at the whole page.
+  const YT = youtube && [...SITE_ADS[0][1], "[data-sap-ad]", "[data-sap-text]"].join(",");
+  const YT_FAST = youtube && [...SITE_ADS[0][1].filter(q => !q.includes(":has(")), "[data-sap-ad]", "[data-sap-text]"].join(",");
+  function youtubeBoxes() {
+    const found = new Set();
+    for (let el of style.textContent ? document.querySelectorAll(YT_FAST) : []) {
+      if (!el.querySelector(FILLED) && !el.textContent.trim()) continue; // an empty holder
+      for (let up; (up = el.parentElement?.closest(YT)); ) el = up;
+      if (!el.parentElement || el.parentElement.checkVisibility()) found.add(el); // not on a page YouTube put away
+    }
+    return found.size;
+  }
+  function countBoxes() {
     let boxes = 0, left = 30000;
     const walk = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_ELEMENT, el => {
       if (--left < 0) return NodeFilter.FILTER_REJECT;
       const css = getComputedStyle(el);
       if (css.display !== "none") return NodeFilter.FILTER_SKIP;
-      // YouTube keeps empty ad holders on every page. Elsewhere an empty holder is an ad that was stopped.
-      if (css.getPropertyValue("--sap-ad") && (!youtube || el.querySelector(FILLED) || el.textContent.trim())) boxes++;
+      if (css.getPropertyValue("--sap-ad")) boxes++;
       return NodeFilter.FILTER_REJECT; // boxes inside a hidden box are the same ad
     });
     walk.nextNode();
+    return boxes;
+  }
+  function countAds() {
+    const boxes = youtube ? youtubeBoxes() : countBoxes();
     const id = videoId(), video = style.textContent && id ? Math.max(adVideos.has(id) ? 1 : 0, started.get(id) || 0) : 0;
     chrome.runtime.sendMessage({ do: "found", boxes, video }).catch(() => {});
   }
   let counting = 0, pause = 1000;
   const countSoon = () => {
     counting ||= setTimeout(() => {
-      counting = 0;
-      if (!chrome.runtime?.id) return;
-      const t = performance.now();
-      countAds();
-      pause = Math.max(1000, (performance.now() - t) * 50); // never more than about 2% of the time
+      requestIdleCallback(() => { // when the page has nothing better to do
+        counting = 0;
+        if (!chrome.runtime?.id) return;
+        const t = performance.now();
+        countAds();
+        pause = Math.max(1000, (performance.now() - t) * 50); // never more than about 2% of the time
+      }, { timeout: 2000 });
     }, pause);
   };
   new MutationObserver(countSoon).observe(document, { childList: true, subtree: true });
@@ -101,18 +121,49 @@
     const mine = LABELLED.filter(([site]) => site.test(host));
     if (watching || !mine.length) return;
     watching = true;
+    // Look only at the posts that changed: these feeds grow without end.
+    const changed = new Set(), posts = mine.map(([, post]) => post).join(",");
     let timer = 0;
     const scan = () => {
       timer = 0;
-      for (const [, post, labels] of mine) for (const el of document.querySelectorAll(post)) {
-        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (const el of changed) {
+        const labels = mine.filter(([, post]) => el.matches(post)).flatMap(m => m[2]), walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         let n, ad = false;
         while (!ad && (n = walk.nextNode())) ad = labels.includes(n.data.trim());
         if (ad !== el.hasAttribute("data-sap-ad")) el.toggleAttribute("data-sap-ad", ad);
       }
+      changed.clear();
     };
-    new MutationObserver(() => { timer ||= setTimeout(scan, 200); }).observe(document, { childList: true, subtree: true, characterData: true });
+    const around = node => { for (let el = node.nodeType === 1 ? node : node.parentElement; (el = el?.closest(posts)); el = el.parentElement) changed.add(el); };
+    new MutationObserver(list => {
+      for (const r of list) {
+        around(r.target);
+        for (const n of r.addedNodes) if (n.nodeType === 1) { if (n.matches(posts)) changed.add(n); n.querySelectorAll(posts).forEach(el => changed.add(el)); }
+      }
+      if (changed.size) timer ||= setTimeout(scan, 100);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+    document.querySelectorAll(posts).forEach(el => changed.add(el));
     scan();
+  }
+
+  // List rules of the kind "this box, when it says Sponsored".
+  let textRules = [], textTimer = 0;
+  function watchText(rules = []) {
+    const first = !textRules.length;
+    textRules = rules.flatMap(([css, text]) => {
+      try { document.createElement("i").matches(css); const m = text.match(/^\/(.+)\/([a-z]*)$/); return [[css, m ? new RegExp(m[1], m[2].replace(/[gy]/g, "")) : text]]; }
+      catch { return []; } // a rule this browser does not understand
+    });
+    const scan = () => {
+      textTimer = 0;
+      for (const [css, text] of textRules) for (const el of document.querySelectorAll(`:is(${css}):not([data-sap-text])`)) {
+        const says = el.textContent.slice(0, 20000);
+        if (typeof text === "string" ? says.includes(text) : text.test(says)) el.setAttribute("data-sap-text", "");
+      }
+    };
+    if (!textRules.length) return;
+    scan();
+    if (first) new MutationObserver(() => { textTimer ||= setTimeout(scan, 300); }).observe(document, { childList: true, subtree: true });
   }
 
   // Consent tools often lock scrolling. Undo it only when one we hide is present.

@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Stop Ad Positive",
-  "version": "1.2.2",
+  "version": "1.2.3",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuKnwgJNhgsriyL5VLEg9An6vUAmxBPAe/Pr08smY7eSpc05dF0QIyKJg2hkDNZZ4+8p5SA+NmQ2RolcQ0vjx+iXGbgq8VPnu4+timWzvv2zdqttxHE479HNdq88rkbgyJ3Qa5C/6MN53GjnjjqbCE3LiCFxnO50QHFXbFIiIOwpZ/BBLLLkyyzk7VBEGoDQFrYfkKiD0CzUrn/Fanq+YSlInn+Otyj5pgeK2xm68LCr7ceS9Z82LfwHEIX8twFdWMoHRcC74ZJONOKBBadzSfhuzebyUreQcYXDCQTh4JRk2Maq/WUhlTpF/RMAs9e3+Aqd+k/liB3SorZqUE1pxGQIDAQAB",
   "description": "Blocks ads, trackers, cookie banners and pop-ups. Every feature is free.",
   "minimum_chrome_version": "121",
   "permissions": ["declarativeNetRequest", "storage", "unlimitedStorage", "activeTab", "alarms", "scripting", "webNavigation", "webRequest"],

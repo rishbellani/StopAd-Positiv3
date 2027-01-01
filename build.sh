@@ -10,3 +10,5 @@ rm -f site/stop-ad-positive.zip
 out="$PWD/site/stop-ad-positive.zip"
 (cd "$tmp" && zip -qr "$out" stop-ad-positive)
 rm -r "$tmp"
+# The extension reads this to know when a new version is out.
+python3 -c 'import json; print(json.dumps({"version": json.load(open("extension/manifest.json"))["version"]}))' > version.json

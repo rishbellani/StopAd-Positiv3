@@ -1,6 +1,6 @@
 # Handoff
 
-Where Stop Ad Positive stands, for the next person or coding agent. Last updated 2026-12-30, version 1.2.2.
+Where Stop Ad Positive stands, for the next person or coding agent. Last updated 2026-12-30, version 1.2.3 (in testing).
 
 The owner is new to coding. Use plain words, give one step at a time, and say exactly what to click.
 
@@ -14,6 +14,8 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 | https://publikhq.com/stop-ad-positive | publik listing, slug `stop-ad-positive` |
 
 ## Status
+- **1.2.3 is on the branch `v1.2.3`, not released.** It adds the update message, a fixed extension ID (a new folder loads over the old one and keeps the settings), an instant skip for video ads, lighter work on YouTube, and more list rules ("Sponsored" boxes, pop-up addresses). The owner tries it on a Mac first. To release it: merge into `main`, then follow the steps below.
+- The owner sees about 3 seconds of waiting when a YouTube video opens. The extension's own share was at most 0.2 s and is now about 0. YouTube does not play videos for the cloud machine, so the rest has not been measured.
 - 1.2.2 (a better ad counter) is on `main`, on the download page, in the GitHub release `v1.2.2`, and **live on publik**, which shows it as "publik verified". The owner tried it and says the number looks right.
 - The owner installed 1.2.1 on Chrome 138 and signed in with a real publik account. Both worked.
 - Not confirmed by a person: blocking on the real YouTube and social sites. The tests use practice pages.
@@ -35,6 +37,7 @@ cd extension && zip -r ../stop-ad-positive-chrome-VERSION.zip . -x '_metadata/*'
 ## How it works
 - `extension/background.js`: turns lists and settings into blocking rules, updates the lists daily, closes pop-up ad tabs, answers the content script.
 - `extension/counter.js`: counts the ads and trackers of each page for the number on the icon and the popup. It is an estimate; the top of the file says how. The addresses stay in session memory.
+- `extension/update.js`: the daily check for a new version. `build.sh` writes `version.json`; the download page's `#update` section has the steps.
 - `extension/lists.js`: reads EasyList and EasyPrivacy, which are downloaded from easylist.to.
 - `extension/content.js`: hides ad boxes, cookie banners and labelled sponsored posts; also the "hide something" picker.
 - `extension/player.js`: runs inside YouTube pages. Removes the ad schedule, and skips an ad that starts anyway.
@@ -52,5 +55,6 @@ cd extension && zip -r ../stop-ad-positive-chrome-VERSION.zip . -x '_metadata/*'
 - Content scripts must not use `chrome.storage.local`. It holds the secret `pk_` key, and only Chrome 140 and later can lock it.
 - `extension/publik-app-token.txt` is public by design. Never commit or print a `pk_` or `pbt_` key.
 - Blocking works while signed out. Only the popup and settings wait for the sign-in.
+- Keep `key` in `manifest.json`. It fixes the extension ID; a new one would lose everybody's settings. Take it out only for a store upload, if the store asks.
 - Keep the name, logo and design original. Do not copy another ad blocker's.
 - No ad blocker catches everything. Do not promise that it does.

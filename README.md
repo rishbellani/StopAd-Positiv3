@@ -9,8 +9,9 @@ An original ad blocker for Chrome, Edge and Brave (Manifest V3, version 121 or l
 - `extension/`: the extension. Load it from `chrome://extensions` with Developer mode on, then Load unpacked.
 - `index.html` and `logo.svg`: the download page, hosted by GitHub Pages. `site/stop-ad-positive.zip` is the download.
 - `extension/lists.js` reads filter lists; `extension/player.js` handles ads inside YouTube videos.
+- `extension/update.js` asks the download page once a day for the newest version number (`version.json`), so the popup can say that an update is ready.
 - `make_rules.py`: the built-in domain lists. Edit it, then run `sh build.sh`.
-- `tests/`: browser tests. Set `CHROME_PATH` to test another Chrome version. Run `node tests/test.js` and `node tests/youtube.js` (needs Playwright).
+- `tests/`: browser tests. Set `CHROME_PATH` to test another Chrome version. Run `node tests/test.js`, `node tests/youtube.js` and `node tests/count.js` (needs Playwright).
 
 This is an independent project. It is not made by or connected to Adblock Plus.
 

@@ -37,7 +37,7 @@ let known = null;
 const names = async file => new Set((await (await fetch(chrome.runtime.getURL(`rules/${file}.json`))).json()).flatMap(r => r.condition.requestDomains));
 const has = (set, host) => parents(host).some(d => set.has(d));
 /** A filter-list address pattern as a regular expression. */
-function toRegex(p) {
+export function toRegex(p) {
   const start = p.startsWith("||") ? "^[a-z-]+://([^/?#]*\\.)?" : p.startsWith("|") ? "^" : "";
   const body = p.replace(/^\|\|?/, ""), end = body.endsWith("|") ? "$" : "";
   return start + body.replace(/\|$/, "").replace(/[.+?${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\^/g, "(?:[^\\w.%-]|$)") + end;

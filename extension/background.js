@@ -1,7 +1,8 @@
 import "./shared.js";
 import "./lists.js";
 import { background } from "./publik.ext.js";
-import { startCounter, counts, report, forgetKinds } from "./counter.js";
+import { startCounter, counts, report, forgetKinds, toRegex } from "./counter.js";
+import { checkVersion } from "./update.js";
 
 background(); // Sign in with publik
 startCounter();
@@ -25,13 +26,14 @@ async function applySettings() {
   await dnr.updateEnabledRulesets({ enableRulesetIds: RULESETS.filter(r => s.on[r]), disableRulesetIds: RULESETS.filter(r => !s.on[r]) });
 
   // The YouTube player script runs inside the page, so it is added or removed as a whole.
-  const have = await chrome.scripting.getRegisteredContentScripts({ ids: ["player"] });
-  if (have.length) await chrome.scripting.unregisterContentScripts({ ids: ["player"] });
+  // Change it in one step: a YouTube tab that opens while it is missing would show its ads.
+  const have = (await chrome.scripting.getRegisteredContentScripts({ ids: ["player"] })).length;
   if (s.on.ads && !s.paused.includes("youtube.com")) {
     const off = s.paused.filter(p => p.endsWith(".youtube.com")).map(p => `*://${p}/*`);
-    await chrome.scripting.registerContentScripts([{ id: "player", js: ["player.js"], world: "MAIN", runAt: "document_start", allFrames: true,
-      matches: ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"], ...(off.length && { excludeMatches: off }) }]);
-  }
+    const script = { id: "player", js: ["player.js"], world: "MAIN", runAt: "document_start", allFrames: true,
+      matches: ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"], excludeMatches: off };
+    await chrome.scripting[have ? "updateContentScripts" : "registerContentScripts"]([script]);
+  } else if (have) await chrome.scripting.unregisterContentScripts({ ids: ["player"] });
 }
 
 // Merges every downloaded list into network rules and per-site hiding rules.
@@ -45,18 +47,19 @@ async function applyLists() {
     if (cond.requestDomains) cond.requestDomains.forEach(d => adHosts.add(d)); else adPatterns.push(cond.urlFilter);
   }
   const active = listInfo.filter(l => on[l.group] && data["list:" + l.url]?.net).map(l => data["list:" + l.url]);
-  const block = [], allow = [], sites = {}, css = new Set(), popups = new Set(), domains = new Set();
+  const block = [], allow = [], sites = {}, css = new Set(), popups = new Set(), popupPatterns = new Set(), domains = new Set();
   for (let i = 0; i < 256; i++) sites["site:" + i] = {};
   const entry = d => { const b = sites[bucket(d)]; return Object.hasOwn(b, d) ? b[d] : (b[d] = { h: [], s: [] }); };
   for (const p of active) {
     p.domains.forEach(d => domains.add(d));
     p.popups.forEach(d => popups.add(d));
+    p.popupPatterns?.forEach(q => popupPatterns.add(q));
     p.generic.forEach(q => css.add(q));
     p.net.forEach(n => (n.allow ? allow : block).push(n.cond));
-    for (const [d, v] of Object.entries(p.site)) { const e = entry(d); e.h.push(...v.h); e.s.push(...v.s); }
+    for (const [d, v] of Object.entries(p.site)) { const e = entry(d); e.h.push(...v.h); e.s.push(...v.s); if (v.t) (e.t ||= []).push(...v.t); }
     p.noGeneric.forEach(d => { entry(d).g = 1; });
   }
-  await store.set({ ...sites, popups: [...popups], listCss: [...css].map(q => q + HIDE_AD).join("\n"), adHosts: [...adHosts], adPatterns });
+  await store.set({ ...sites, popups: [...popups], popupPatterns: [...popupPatterns], listCss: [...css].map(q => q + HIDE_AD).join("\n"), adHosts: [...adHosts], adPatterns });
   forgetKinds();
 
   let rules = [];
@@ -92,7 +95,10 @@ async function refresh() {
   if (listFormat < 2) { // first run, or coming from version 1.0
     list = [...STARTER_LISTS.map(l => ({ ...l, at: 0 })), ...list.filter(l => !STARTER_LISTS.some(s => s.url === l.url)).map(l => ({ ...l, at: 0 }))];
     await store.remove(["listDomains", "listExempt"]);
-    await store.set({ listInfo: list, listFormat: 2 });
+  }
+  if (listFormat < 3) { // version 1.2.3 reads more kinds of rules, so read the lists again
+    list = list.map(l => ({ ...l, at: 0 }));
+    await store.set({ listInfo: list, listFormat: 3 });
   }
   const done = await Promise.all(list.map(l => Date.now() - (l.at || 0) > DAY ? download(l) : l));
   if (done.every((l, i) => l === list[i])) return;
@@ -104,13 +110,13 @@ async function refresh() {
 async function pageRules(host) {
   const s = await store.get({ on: DEFAULTS.on, paused: [], hidden: {} }), name = cleanHost(host);
   if (covers(s.paused, name)) return { off: true };
-  const names = parents(host), site = { h: [], s: [], g: false };
+  const names = parents(host), site = { h: [], s: [], t: [], g: false };
   if (!s.on.ads) return { on: s.on, hidden: s.hidden[name] || [], site, listCss: "" };
   const got = await store.get([...new Set(names.map(bucket))]);
   for (const d of names) {
     const b = got[bucket(d)];
     if (!b || !Object.hasOwn(b, d)) continue;
-    site.h.push(...b[d].h); site.s.push(...b[d].s); site.g ||= !!b[d].g;
+    site.h.push(...b[d].h); site.s.push(...b[d].s); site.t.push(...(b[d].t || [])); site.g ||= !!b[d].g;
   }
   const { listCss } = site.g ? { listCss: "" } : await store.get({ listCss: "" });
   return { on: s.on, hidden: s.hidden[name] || [], site, listCss };
@@ -165,9 +171,10 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.action.setBadgeTextColor({ color: "#FFFFFF" });
   chrome.alarms.create("lists", { periodInMinutes: 60 });
   run(applySettings); run(refresh); run(applyLists); // an update can change how lists are stored
+  checkVersion();
 });
-chrome.runtime.onStartup.addListener(() => { chrome.alarms.create("lists", { periodInMinutes: 60 }); run(applySettings); run(refresh); });
-chrome.alarms.onAlarm.addListener(() => run(refresh));
+chrome.runtime.onStartup.addListener(() => { chrome.alarms.create("lists", { periodInMinutes: 60 }); run(applySettings); run(refresh); checkVersion(); });
+chrome.alarms.onAlarm.addListener(() => { run(refresh); checkVersion(); });
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== "local") return;
   if (c.on || c.paused || c.hidden || c.listCss) tellTabs();
@@ -176,12 +183,21 @@ chrome.storage.onChanged.addListener((c, area) => {
   if (c.on && (c.on.oldValue?.ads !== c.on.newValue?.ads || c.on.oldValue?.trackers !== c.on.newValue?.trackers)) run(applyLists);
 });
 
-// Close tabs that a page opens to a known pop-up ad address.
-chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId, tabId, url }) => {
-  if (!/^https?:/.test(url)) return;
-  const { on, paused, popups } = await store.get({ on: DEFAULTS.on, paused: [], popups: [] });
-  if (!on.ads || !covers(popups, cleanHost(new URL(url).hostname))) return;
-  const from = await chrome.tabs.get(sourceTabId).catch(() => null);
-  if (from?.url && covers(paused, cleanHost(new URL(from.url).hostname))) return;
-  chrome.tabs.remove(tabId).catch(() => {});
+// Close tabs that a page opens to a known pop-up ad address. Some open empty first and go to the ad a moment later.
+const opened = new Map(); // new tab -> the tab it came from
+async function checkPopup(tabId, url) {
+  const from = opened.get(tabId);
+  if (from === undefined || !/^https?:/.test(url)) return;
+  const { on, paused, popups, popupPatterns } = await store.get({ on: DEFAULTS.on, paused: [], popups: [], popupPatterns: [] });
+  if (!on.ads) return;
+  const source = await chrome.tabs.get(from).catch(() => null), host = source?.url && /^https?:/.test(source.url) ? cleanHost(new URL(source.url).hostname) : "";
+  if (host && covers(paused, host)) return;
+  const to = cleanHost(new URL(url).hostname);
+  if (covers(popups, to) || (to !== host && popupPatterns.some(p => new RegExp(toRegex(p), "i").test(url)))) chrome.tabs.remove(tabId).catch(() => {});
+}
+chrome.webNavigation.onCreatedNavigationTarget.addListener(({ sourceTabId, tabId, url }) => {
+  opened.set(tabId, sourceTabId);
+  setTimeout(() => opened.delete(tabId), 5000);
+  checkPopup(tabId, url);
 });
+chrome.webNavigation.onBeforeNavigate.addListener(d => { if (d.frameId === 0) checkPopup(d.tabId, d.url); });
